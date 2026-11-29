@@ -10,6 +10,7 @@ import { ShareAppModal } from './components/ShareAppModal';
 import { SidebarDrawer } from './components/SidebarDrawer';
 import { SignLanguageVideoPlayer } from './components/SignLanguageVideoPlayer';
 import { SignLanguageDictionaryModal } from './components/SignLanguageDictionaryModal';
+import { Watermark } from './components/Watermark';
 import { SignTerm } from './data/signLanguageData';
 import { ChatMessageItem, LegalDocument, ResponseMode } from './types';
 import { ShieldCheck, HelpCircle, RotateCcw, AlertCircle, Share2, Menu, Volume2, VolumeX } from 'lucide-react';
@@ -88,8 +89,21 @@ export default function App() {
 
   const [isSignPlayerOpen, setIsSignPlayerOpen] = useState(false);
   const [isSignDictOpen, setIsSignDictOpen] = useState(false);
+  const [isMicHelpOpen, setIsMicHelpOpen] = useState(false);
+  const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
   const [signLanguageContent, setSignLanguageContent] = useState('');
   const [signPlayerMode, setSignPlayerMode] = useState<'modal' | 'pip'>('modal');
+
+  const isAnyOverlayOpen =
+    isSidebarOpen ||
+    isSignPlayerOpen ||
+    isSignDictOpen ||
+    isDocsOpen ||
+    isCalcOpen ||
+    isHowToUseOpen ||
+    isShareOpen ||
+    isMicHelpOpen ||
+    isInstallModalOpen;
 
   const [standardDocs, setStandardDocs] = useState<LegalDocument[]>([]);
   const [customDocs, setCustomDocs] = useState<LegalDocument[]>([]);
@@ -503,7 +517,10 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col text-slate-800">
       {/* Official Government Portal Header with Official Logo & Menu Button */}
-      <Header onOpenMenu={() => setIsSidebarOpen(true)} />
+      <Header
+        onOpenMenu={() => setIsSidebarOpen(true)}
+        onInstallModalOpenChange={setIsInstallModalOpen}
+      />
 
       {/* Main Container */}
       <main className="flex-1 max-w-5xl w-full mx-auto p-2.5 sm:p-5 flex flex-col">
@@ -646,7 +663,11 @@ export default function App() {
         mode={mode}
         onModeChange={setMode}
         onOpenMenu={() => setIsSidebarOpen(true)}
+        onMicHelpOpenChange={setIsMicHelpOpen}
       />
+
+      {/* Subtle Modern Animated Watermark (Hidden whenever any modal, drawer, or tool is open) */}
+      <Watermark visible={!isAnyOverlayOpen} />
 
       {/* Slide-out Sidebar Drawer for Mobile & Desktop */}
       <SidebarDrawer

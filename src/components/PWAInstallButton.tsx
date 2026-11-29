@@ -1,15 +1,27 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { Download, Smartphone, X, CheckCircle2 } from 'lucide-react';
 
 interface PWAInstallButtonProps {
   variant?: 'header' | 'sidebar' | 'banner';
   className?: string;
+  onModalOpenChange?: (isOpen: boolean) => void;
 }
 
-export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'header', className = '' }) => {
+export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
+  variant = 'header',
+  className = '',
+  onModalOpenChange,
+}) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSModal, setShowIOSModal] = useState(false);
+
+  useEffect(() => {
+    onModalOpenChange?.(showIOSModal);
+    return () => {
+      onModalOpenChange?.(false);
+    };
+  }, [showIOSModal, onModalOpenChange]);
 
   // If already installed and running standalone, do not show install prompt
   if (isInstalled) {

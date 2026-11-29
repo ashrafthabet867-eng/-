@@ -20,24 +20,42 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script>
+      (function () {
+        if ('caches' in window) {
+          caches.keys().then(function (keys) {
+            var oldKeys = keys.filter(function (k) { return k !== 'nosi-assistant-v4'; });
+            if (oldKeys.length > 0) {
+              Promise.all(oldKeys.map(function (k) { return caches.delete(k); })).then(function () {
+                if (!sessionStorage.getItem('sw_v4_cleaned')) {
+                  sessionStorage.setItem('sw_v4_cleaned', '1');
+                  window.location.reload();
+                }
+              });
+            }
+          }).catch(function () {});
+        }
+        if ('serviceWorker' in navigator) {
+          var hadController = !!navigator.serviceWorker.controller;
+          navigator.serviceWorker.addEventListener('controllerchange', function () {
+            if (hadController && !sessionStorage.getItem('sw_v4_reloaded')) {
+              sessionStorage.setItem('sw_v4_reloaded', '1');
+              window.location.reload();
+            }
+          });
+          navigator.serviceWorker
+            .register('/sw.js', { updateViaCache: 'none' })
+            .then(function (reg) {
+              reg.update().catch(function () {});
+            })
+            .catch(function () {});
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').then(
-            (reg) => {
-              console.log('PWA ServiceWorker registered successfully:', reg.scope);
-            },
-            (err) => {
-              console.warn('PWA ServiceWorker registration failed:', err);
-            }
-          );
-        });
-      }
-    </script>
   </body>
 </html>
 

@@ -5,9 +5,10 @@ import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
   onOpenMenu: () => void;
+  onInstallModalOpenChange?: (isOpen: boolean) => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ onOpenMenu }) => {
+export const Header: React.FC<HeaderProps> = ({ onOpenMenu, onInstallModalOpenChange }) => {
   return (
     <header className="bg-slate-900 border-b border-slate-800 text-white sticky top-0 z-30 shadow-md">
       <div className="max-w-6xl mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between">
@@ -36,7 +37,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMenu }) => {
 
         {/* Action Buttons: PWA Install + Side Menu */}
         <div className="flex items-center gap-2">
-          <PWAInstallButton variant="header" />
+          <PWAInstallButton variant="header" onModalOpenChange={onInstallModalOpenChange} />
 
           <button
             onClick={onOpenMenu}

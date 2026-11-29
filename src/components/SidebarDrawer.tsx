@@ -17,6 +17,7 @@ import {
   MessageSquarePlus,
   Volume2,
   VolumeX,
+  Code2,
 } from 'lucide-react';
 import { ResponseMode } from '../types';
 import { AdvisorLogo } from './AdvisorLogo';
@@ -483,9 +484,31 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
           </div>
         </div>
 
-        {/* Drawer Footer */}
-        <div className="p-3 bg-slate-100 border-t border-slate-200 text-center text-[11px] text-slate-500">
-          <span>قانون التأمينات والمعاشات رقم 148 لسنة 2019 ولائحته التنفيذية رقم 2437 لسنة 2021 والجداول الرسمية</span>
+        {/* Drawer Footer with Developer Credit */}
+        <div className="p-3 bg-slate-100 border-t border-slate-200 space-y-2.5">
+          <div className="flex items-center justify-between gap-2.5 bg-white border border-slate-200/90 rounded-xl px-3 py-2 shadow-2xs">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200/80 text-emerald-700 flex items-center justify-center flex-shrink-0">
+                <Code2 className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <span className="block text-[10px] font-semibold text-slate-500 leading-tight">
+                  تطوير وتصميم المبرمج
+                </span>
+                <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                  <span className="text-xs font-bold text-slate-900">أشرف ثابت</span>
+                  <span className="text-slate-300 text-xs">|</span>
+                  <span className="text-[11px] font-semibold text-emerald-800 tracking-wide" dir="ltr">
+                    Ashraf Thabet
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <p className="text-center text-[10.5px] text-slate-500 leading-relaxed">
+            قانون التأمينات والمعاشات رقم 148 لسنة 2019 ولائحته التنفيذية رقم 2437 لسنة 2021 والجداول الرسمية
+          </p>
         </div>
       </aside>
     </div>

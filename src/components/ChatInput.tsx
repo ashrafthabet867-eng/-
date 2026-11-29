@@ -8,6 +8,7 @@ interface ChatInputProps {
   mode: ResponseMode;
   onModeChange: (mode: ResponseMode) => void;
   onOpenMenu?: () => void;
+  onMicHelpOpenChange?: (isOpen: boolean) => void;
 }
 
 export const ChatInput: React.FC<ChatInputProps> = ({
@@ -16,6 +17,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   mode,
   onModeChange,
   onOpenMenu,
+  onMicHelpOpenChange,
 }) => {
   const [text, setText] = useState('');
   const [imagePreview, setImagePreview] = useState<{
@@ -30,6 +32,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const [liveTranscript, setLiveTranscript] = useState('');
   const [micError, setMicError] = useState<string | null>(null);
   const [showMicHelpModal, setShowMicHelpModal] = useState<boolean>(false);
+
+  useEffect(() => {
+    onMicHelpOpenChange?.(showMicHelpModal);
+    return () => {
+      onMicHelpOpenChange?.(false);
+    };
+  }, [showMicHelpModal, onMicHelpOpenChange]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
