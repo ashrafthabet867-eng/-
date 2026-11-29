@@ -199,9 +199,75 @@ export default function App() {
     fetchDocs();
   }, []);
 
-  // Handle Text-to-Speech playback
-  const handleSpeak = async (text: string) => {
-    // Stop any existing speech
+  const speechSessionRef = useRef<number>(0);
+  const currentAudioRef = useRef<HTMLAudioElement | null>(null);
+  const speechAbortRef = useRef<AbortController | null>(null);
+
+  const splitTextIntoSpeechChunks = (rawText: string, firstChunkMax = 450, nextChunkMax = 750): string[] => {
+    const cleaned = rawText
+      .replace(/[*#_`>~]/g, '')
+      .replace(/https?:\/\/\S+/g, '')
+      .replace(/\n{2,}/g, '\n')
+      .trim();
+
+    if (!cleaned) return [];
+
+    // Split by paragraph breaks or Arabic/standard sentence endings while keeping punctuation
+    const sentences = cleaned
+      .split(/(?<=[\n.؟!؛])/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const chunks: string[] = [];
+    let current = '';
+
+    for (const sentence of sentences) {
+      const limit = chunks.length === 0 ? firstChunkMax : nextChunkMax;
+      if (sentence.length > limit) {
+        if (current) {
+          chunks.push(current.trim());
+          current = '';
+        }
+        // Further split overly long sentences on Arabic comma or spaces
+        const words = sentence.split(/\s+/);
+        let sub = '';
+        for (const word of words) {
+          const subLimit = chunks.length === 0 ? firstChunkMax : nextChunkMax;
+          if ((sub + ' ' + word).trim().length > subLimit && sub) {
+            chunks.push(sub.trim());
+            sub = word;
+          } else {
+            sub = sub ? `${sub} ${word}` : word;
+          }
+        }
+        if (sub) current = sub;
+      } else if ((current + ' ' + sentence).trim().length > limit && current) {
+        chunks.push(current.trim());
+        current = sentence;
+      } else {
+        current = current ? `${current} ${sentence}` : sentence;
+      }
+    }
+
+    if (current.trim()) {
+      chunks.push(current.trim());
+    }
+
+    return chunks;
+  };
+
+  const stopActiveAudioAndTimers = () => {
+    speechSessionRef.current += 1;
+    if (speechAbortRef.current) {
+      speechAbortRef.current.abort();
+      speechAbortRef.current = null;
+    }
+    if (currentAudioRef.current) {
+      currentAudioRef.current.onended = null;
+      currentAudioRef.current.onerror = null;
+      currentAudioRef.current.pause();
+      currentAudioRef.current = null;
+    }
     if (currentAudio) {
       currentAudio.pause();
       setCurrentAudio(null);
@@ -209,54 +275,126 @@ export default function App() {
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
+  };
 
+  // Handle Text-to-Speech playback for the complete response
+  const handleSpeak = async (text: string) => {
+    stopActiveAudioAndTimers();
+    const sessionId = speechSessionRef.current;
+    const chunks = splitTextIntoSpeechChunks(text, 450, 750);
+    if (chunks.length === 0) return;
+
+    const abortController = new AbortController();
+    speechAbortRef.current = abortController;
     setIsSpeaking(true);
 
-    try {
-      // First attempt: Server Gemini TTS
-      const res = await fetch('/api/tts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text }),
-      });
-
-      if (res.ok) {
+    const fetchTtsChunk = async (chunkText: string): Promise<string | null> => {
+      try {
+        const res = await fetch('/api/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: chunkText }),
+          signal: abortController.signal,
+        });
+        if (!res.ok) return null;
         const data = await res.json();
-        if (data.audioBase64) {
-          const audio = new Audio(`data:audio/wav;base64,${data.audioBase64}`);
-          setCurrentAudio(audio);
-          audio.onended = () => setIsSpeaking(false);
-          audio.onerror = () => setIsSpeaking(false);
-          await audio.play();
+        return data.audioBase64 || null;
+      } catch {
+        return null;
+      }
+    };
+
+    const playAudioBase64 = (audioBase64: string): Promise<boolean> => {
+      return new Promise((resolve) => {
+        if (speechSessionRef.current !== sessionId) {
+          resolve(false);
+          return;
+        }
+        const audio = new Audio(`data:audio/wav;base64,${audioBase64}`);
+        currentAudioRef.current = audio;
+        setCurrentAudio(audio);
+
+        audio.onended = () => {
+          if (currentAudioRef.current === audio) {
+            currentAudioRef.current = null;
+            setCurrentAudio(null);
+          }
+          resolve(true);
+        };
+        audio.onerror = () => {
+          if (currentAudioRef.current === audio) {
+            currentAudioRef.current = null;
+            setCurrentAudio(null);
+          }
+          resolve(false);
+        };
+        audio.play().catch(() => resolve(false));
+      });
+    };
+
+    const speakWithBrowserChunks = async (remainingText: string) => {
+      if (!('speechSynthesis' in window)) {
+        if (speechSessionRef.current === sessionId) {
+          setIsSpeaking(false);
+        }
+        return;
+      }
+      const browserChunks = splitTextIntoSpeechChunks(remainingText, 180, 180);
+      for (const bChunk of browserChunks) {
+        if (speechSessionRef.current !== sessionId) return;
+        await new Promise<void>((resolve) => {
+          const utterance = new SpeechSynthesisUtterance(bChunk);
+          utterance.lang = 'ar-EG';
+          utterance.rate = 0.95;
+          utterance.onend = () => resolve();
+          utterance.onerror = () => resolve();
+          window.speechSynthesis.speak(utterance);
+        });
+      }
+      if (speechSessionRef.current === sessionId) {
+        setIsSpeaking(false);
+      }
+    };
+
+    try {
+      // Prefetch first chunk, then pipeline chunk i+1 while chunk i plays
+      let nextPromise: Promise<string | null> | null = fetchTtsChunk(chunks[0]);
+
+      for (let i = 0; i < chunks.length; i++) {
+        if (speechSessionRef.current !== sessionId) return;
+
+        const currentBase64 = await nextPromise;
+        if (speechSessionRef.current !== sessionId) return;
+
+        // Start prefetching next chunk immediately while playing current chunk
+        nextPromise = i + 1 < chunks.length ? fetchTtsChunk(chunks[i + 1]) : null;
+
+        if (!currentBase64) {
+          // Server TTS unavailable for this chunk: finish remaining chunks via browser synthesis
+          await speakWithBrowserChunks(chunks.slice(i).join(' '));
+          return;
+        }
+
+        const playedOk = await playAudioBase64(currentBase64);
+        if (speechSessionRef.current !== sessionId) return;
+
+        if (!playedOk) {
+          await speakWithBrowserChunks(chunks.slice(i).join(' '));
           return;
         }
       }
-    } catch (err) {
-      console.warn('Server TTS unavailable, falling back to browser synthesis', err);
-    }
 
-    // Fallback: Web Speech API synthesis
-    if ('speechSynthesis' in window) {
-      const utterance = new SpeechSynthesisUtterance(text.replace(/[*#_`]/g, ''));
-      utterance.lang = 'ar-SA';
-      utterance.rate = 0.95;
-      utterance.onend = () => setIsSpeaking(false);
-      utterance.onerror = () => setIsSpeaking(false);
-      window.speechSynthesis.speak(utterance);
-    } else {
-      setIsSpeaking(false);
-      alert('القارئ الصوتي غير مدعوم في متصفحك.');
+      if (speechSessionRef.current === sessionId) {
+        setIsSpeaking(false);
+      }
+    } catch (err) {
+      console.warn('TTS playback fallback triggered:', err);
+      await speakWithBrowserChunks(text);
     }
   };
 
   const handleStopSpeaking = () => {
-    if (currentAudio) {
-      currentAudio.pause();
-      setCurrentAudio(null);
-    }
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    stopActiveAudioAndTimers();
     setIsSpeaking(false);
   };
 

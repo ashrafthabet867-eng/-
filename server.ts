@@ -220,29 +220,55 @@ app.post('/api/documents/upload-pdf', async (req, res) => {
 }
 أعد فقط كائن JSON الصالح بدون أي نصوص أو markdown قبله أو بعده.`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            {
-              inlineData: {
-                mimeType: 'application/pdf',
-                data: pdfBase64,
+    let response;
+    try {
+      response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                inlineData: {
+                  mimeType: 'application/pdf',
+                  data: pdfBase64,
+                },
               },
-            },
-            {
-              text: prompt,
-            },
-          ],
+              {
+                text: prompt,
+              },
+            ],
+          },
+        ],
+        config: {
+          responseMimeType: 'application/json',
         },
-      ],
-      config: {
-        responseMimeType: 'application/json',
-        temperature: 0.1,
-      },
-    });
+      });
+    } catch {
+      response = await ai.models.generateContent({
+        model: 'gemini-3.1-flash-lite',
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                inlineData: {
+                  mimeType: 'application/pdf',
+                  data: pdfBase64,
+                },
+              },
+              {
+                text: prompt,
+              },
+            ],
+          },
+        ],
+        config: {
+          responseMimeType: 'application/json',
+          temperature: 0.1,
+        },
+      });
+    }
 
     const parsed = safeParseJson(response.text || '{}');
     const newDoc: LegalArticle = {
@@ -341,13 +367,10 @@ app.post('/api/chat/stream', async (req, res) => {
     let responseStream: any = null;
     let selectedModel = '';
 
-    // Fast and reliable model hierarchy (verified sub-second TTFT)
+    // Fast and reliable active model hierarchy
     const modelsToTry = [
-      'gemini-flash-lite-latest',
-      'gemini-3.5-flash-lite',
-      'gemini-3.5-flash',
+      'gemini-4-hydrogen',
       'gemini-3.1-flash-lite',
-      'gemini-3.6-flash',
     ];
 
     for (const modelName of modelsToTry) {
@@ -355,10 +378,10 @@ app.post('/api/chat/stream', async (req, res) => {
         responseStream = await ai.models.generateContentStream({
           model: modelName,
           contents,
-          config: {
-            systemInstruction,
-            temperature: 0.2,
-          },
+          config:
+            modelName === 'gemini-4-hydrogen'
+              ? { systemInstruction }
+              : { systemInstruction, temperature: 0.2 },
         });
         selectedModel = modelName;
         break; // Successfully started stream
@@ -441,16 +464,15 @@ app.post('/api/analyze-document', async (req, res) => {
     let response;
     try {
       response = await ai.models.generateContent({
-        model: 'gemini-3.1-flash-lite',
+        model: 'gemini-4-hydrogen',
         contents: { parts },
         config: {
           systemInstruction,
-          temperature: 0.2,
         },
       });
     } catch (e) {
       response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash',
+        model: 'gemini-3.1-flash-lite',
         contents: { parts },
         config: {
           systemInstruction,
@@ -478,8 +500,16 @@ app.post('/api/tts', async (req, res) => {
       return res.status(400).json({ error: 'النص مطلوب' });
     }
 
-    // Limit text length for TTS voice summary
-    const cleanText = text.replace(/[*#_`]/g, '').slice(0, 500);
+    // Clean markdown syntax while preserving full Arabic text (up to 2500 chars per request)
+    const cleanText = String(text)
+      .replace(/[*#_`>~]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 2500);
+
+    if (!cleanText) {
+      return res.status(400).json({ error: 'لا يوجد نص صالح للنطق' });
+    }
 
     const response = await ai.models.generateContent({
       model: 'gemini-3.8-flash-lite-tts',
@@ -540,13 +570,11 @@ app.post('/api/transcribe', async (req, res) => {
 
     let responseText = '';
 
-    // Fast models hierarchy for Egyptian Arabic voice transcription
+    // Active models hierarchy for Egyptian Arabic voice transcription
     const transcribeModels = [
-      'gemini-3.5-flash',
-      'gemini-flash-lite-latest',
       'gemini-3.5-transcribe',
+      'gemini-4-hydrogen',
       'gemini-3.1-flash-lite',
-      'gemini-3.8-flash',
     ];
 
     for (const model of transcribeModels) {
@@ -566,9 +594,7 @@ app.post('/api/transcribe', async (req, res) => {
               },
             ],
           },
-          config: {
-            temperature: 0.1,
-          },
+          config: model === 'gemini-4-hydrogen' ? undefined : { temperature: 0.1 },
         });
         if (response.text && response.text.trim()) {
           responseText = response.text.trim();
