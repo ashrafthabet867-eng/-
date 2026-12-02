@@ -1,5 +1,23 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { Send, Mic, MicOff, X, Paperclip, Loader2, Check, Lock, RotateCcw, HelpCircle, ShieldAlert, CheckCircle2, ExternalLink } from 'lucide-react';
+import {
+  Send,
+  Mic,
+  MicOff,
+  X,
+  Plus,
+  Paperclip,
+  Loader2,
+  Lock,
+  RotateCcw,
+  HelpCircle,
+  ShieldAlert,
+  ExternalLink,
+  AudioLines,
+  ChevronDown,
+  Calculator,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { ResponseMode } from '../types';
 
 interface ChatInputProps {
@@ -9,15 +27,24 @@ interface ChatInputProps {
   onModeChange: (mode: ResponseMode) => void;
   onOpenMenu?: () => void;
   onMicHelpOpenChange?: (isOpen: boolean) => void;
+  onStartLiveVoice?: () => void;
+  onOpenCalculator?: () => void;
+  autoPlayVoice?: boolean;
+  onToggleAutoPlayVoice?: () => void;
+  autoSignLanguage?: boolean;
+  onToggleAutoSignLanguage?: () => void;
 }
 
 export const ChatInput: React.FC<ChatInputProps> = ({
   onSendMessage,
   isLoading,
-  mode,
-  onModeChange,
-  onOpenMenu,
   onMicHelpOpenChange,
+  onStartLiveVoice,
+  onOpenCalculator,
+  autoPlayVoice,
+  onToggleAutoPlayVoice,
+  autoSignLanguage,
+  onToggleAutoSignLanguage,
 }) => {
   const [text, setText] = useState('');
   const [imagePreview, setImagePreview] = useState<{
@@ -32,6 +59,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const [liveTranscript, setLiveTranscript] = useState('');
   const [micError, setMicError] = useState<string | null>(null);
   const [showMicHelpModal, setShowMicHelpModal] = useState<boolean>(false);
+  const [showPlusMenu, setShowPlusMenu] = useState<boolean>(false);
+  const plusMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     onMicHelpOpenChange?.(showMicHelpModal);
@@ -39,6 +68,17 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       onMicHelpOpenChange?.(false);
     };
   }, [showMicHelpModal, onMicHelpOpenChange]);
+
+  useEffect(() => {
+    if (!showPlusMenu) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (plusMenuRef.current && !plusMenuRef.current.contains(e.target as Node)) {
+        setShowPlusMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showPlusMenu]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -519,24 +559,21 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   };
 
   return (
-    <div className="bg-white border-t border-slate-200 p-2 sm:p-3 shadow-lg sticky bottom-0 z-20">
-      <div className="max-w-4xl mx-auto space-y-2">
+    <div className="sticky bottom-0 z-20 px-3 sm:px-6 pb-5 pt-2 bg-gradient-to-t from-slate-50 via-slate-50/90 to-transparent dark:from-slate-950 dark:via-slate-950/90 pointer-events-none">
+      <div className="max-w-3xl mx-auto space-y-2 pointer-events-auto">
         {/* Active Audio Recording Bar with Waveform & Timer */}
         {isRecording && (
-          <div className="flex items-center justify-between bg-gradient-to-r from-rose-50 via-red-50 to-amber-50 border-2 border-rose-300 text-rose-950 rounded-2xl px-3.5 py-2.5 text-xs shadow-md animate-fadeIn">
+          <div className="flex items-center justify-between bg-gradient-to-r from-rose-50 via-red-50 to-amber-50 dark:from-rose-950/90 dark:to-slate-900 border-2 border-rose-300 dark:border-rose-700 text-rose-950 dark:text-rose-100 rounded-2xl px-3.5 py-2.5 text-xs shadow-md animate-fadeIn">
             <div className="flex items-center gap-3 truncate">
-              {/* Pulsing indicator */}
               <span className="relative flex h-3.5 w-3.5 flex-shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-500 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-rose-600"></span>
               </span>
 
-              {/* Timer */}
-              <span className="font-mono font-bold text-rose-700 bg-white/80 px-2 py-0.5 rounded-lg border border-rose-200 flex-shrink-0 text-xs">
+              <span className="font-mono font-bold text-rose-700 dark:text-rose-300 bg-white/80 dark:bg-slate-800 px-2 py-0.5 rounded-lg border border-rose-200 dark:border-rose-700 flex-shrink-0 text-xs">
                 {formatTime(recordingSeconds)}
               </span>
 
-              {/* Dynamic Equalizer / Waveform Bars */}
               <div className="flex items-end gap-1 h-5 flex-shrink-0 px-1">
                 {[0.4, 0.8, 1.2, 0.7, 0.5].map((factor, i) => {
                   const barHeight = Math.max(4, Math.min(20, (audioVolume * factor * 0.3) + 4));
@@ -550,36 +587,34 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 })}
               </div>
 
-              {/* Speech hint / live transcript */}
               <div className="truncate">
                 {liveTranscript ? (
-                  <span className="text-slate-800 font-semibold truncate block">
+                  <span className="text-slate-800 dark:text-slate-100 font-semibold truncate block">
                     "{liveTranscript}"
                   </span>
                 ) : (
-                  <span className="text-rose-900 font-medium">
-                    تحدث الآن.. نستمع إلى استفسارك بالعامية المصرية
+                  <span className="text-rose-900 dark:text-rose-200 font-medium">
+                    تحدث الآن.. نستمع إلى استفسارك
                   </span>
                 )}
               </div>
             </div>
 
-            {/* Action buttons */}
             <div className="flex items-center gap-1.5 flex-shrink-0">
               <button
                 type="button"
                 onClick={() => stopRecording(true)}
-                className="flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shadow-md cursor-pointer active:scale-95"
-                title="إنهاء التسجيل وإرسال السؤال فوراً للمستشار للإجابة عليه"
+                className="flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shadow-md cursor-pointer active:scale-95"
+                title="إنهاء التسجيل وإرسال السؤال فوراً"
               >
                 <Send className="w-3.5 h-3.5 rotate-180" />
-                <span>إرسال وإجابة</span>
+                <span>إرسال</span>
               </button>
               <button
                 type="button"
                 onClick={() => stopRecording(false)}
-                className="flex items-center gap-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all shadow-2xs cursor-pointer"
-                title="كتابة النص فقط بالمربع لتعديله ومراجعته قبل الإرسال"
+                className="flex items-center gap-1 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+                title="كتابة النص فقط لتعديله قبل الإرسال"
               >
                 <span>تعديل</span>
               </button>
@@ -597,36 +632,24 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
         {/* Transcribing indicator */}
         {isTranscribing && (
-          <div className="flex items-center gap-2.5 bg-emerald-50 text-emerald-900 border border-emerald-300 rounded-xl px-3.5 py-2 text-xs shadow-xs animate-fadeIn">
+          <div className="flex items-center gap-2.5 bg-emerald-50 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-800 rounded-xl px-3.5 py-2 text-xs shadow-xs animate-fadeIn">
             <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
-            <span className="font-semibold">جارٍ معالجة سؤالك الصوتي وإرساله للمستشار فوراً للإجابة عليه...</span>
+            <span className="font-semibold">جارٍ معالجة سؤالك الصوتي وإرساله للمستشار...</span>
           </div>
         )}
 
-        {/* Microphone Error Message if permission denied */}
+        {/* Microphone Error Message */}
         {micError && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-amber-50 border border-amber-300 text-amber-950 rounded-2xl p-3 text-xs shadow-xs animate-fadeIn">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-amber-50 dark:bg-amber-950/80 border border-amber-300 dark:border-amber-800 text-amber-950 dark:text-amber-100 rounded-2xl p-3 text-xs shadow-xs animate-fadeIn">
             <div className="flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-amber-700 flex-shrink-0" />
+              <ShieldAlert className="w-4 h-4 text-amber-700 dark:text-amber-400 flex-shrink-0" />
               <span className="leading-relaxed font-medium">{micError}</span>
             </div>
             <div className="flex items-center gap-1.5 self-end sm:self-center flex-shrink-0 flex-wrap">
-              {typeof window !== 'undefined' && window.self !== window.top && (
-                <button
-                  type="button"
-                  onClick={() => window.open(window.location.href, '_blank')}
-                  className="flex items-center gap-1 bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1.5 rounded-xl font-bold text-[11px] transition-colors cursor-pointer shadow-2xs"
-                  title="فتح في نافذة متصفح مستقلة لتجاوز قيود الإطار المدمج"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>فتح بالمتصفح</span>
-                </button>
-              )}
               <button
                 type="button"
                 onClick={() => setShowMicHelpModal(true)}
-                className="flex items-center gap-1 bg-amber-200 hover:bg-amber-300 text-amber-900 px-2.5 py-1.5 rounded-xl font-bold text-[11px] transition-colors cursor-pointer shadow-2xs"
-                title="شرح فك حظر المايك بالهاتف والكمبيوتر"
+                className="flex items-center gap-1 bg-amber-200 dark:bg-amber-900 hover:bg-amber-300 text-amber-900 dark:text-amber-100 px-2.5 py-1.5 rounded-xl font-bold text-[11px] transition-colors cursor-pointer"
               >
                 <HelpCircle className="w-3.5 h-3.5" />
                 <span>طريقة التفعيل</span>
@@ -634,8 +657,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               <button
                 type="button"
                 onClick={handleToggleRecord}
-                className="flex items-center gap-1 bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 rounded-xl font-bold text-[11px] transition-colors cursor-pointer shadow-xs active:scale-95"
-                title="إعادة محاولة تشغيل المايك فوراً"
+                className="flex items-center gap-1 bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 rounded-xl font-bold text-[11px] transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>إعادة التجربة</span>
@@ -643,8 +665,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               <button
                 type="button"
                 onClick={() => setMicError(null)}
-                className="text-amber-800 hover:text-amber-950 p-1.5 rounded-xl hover:bg-amber-100/80 cursor-pointer transition-colors"
-                title="إغلاق التنبيه"
+                className="text-amber-800 dark:text-amber-300 p-1.5 rounded-xl hover:bg-amber-100/80 cursor-pointer"
+                title="إغلاق"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -652,86 +674,67 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           </div>
         )}
 
-        {/* Modal: How to unblock microphone in Chrome/Edge/Android/iPhone */}
+        {/* Modal: How to unblock microphone */}
         {showMicHelpModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fadeIn">
-            <div 
-              className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 text-right space-y-4 max-h-[90vh] overflow-y-auto"
+            <div
+              className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 text-right space-y-4 max-h-[90vh] overflow-y-auto"
               dir="rtl"
             >
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-2xl bg-amber-100 flex items-center justify-center text-amber-700">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-100 dark:bg-amber-900/50 flex items-center justify-center text-amber-700 dark:text-amber-300">
                     <Lock className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-slate-800 text-base">طريقة تفعيل المايك في الهاتف والمتصفح</h3>
-                    <p className="text-xs text-slate-500">حل بسيط وسريع في ثوانٍ معدودة</p>
+                    <h3 className="font-bold text-slate-800 dark:text-slate-100 text-base">طريقة تفعيل المايك في الهاتف والمتصفح</h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">حل بسيط وسريع في ثوانٍ معدودة</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowMicHelpModal(false)}
-                  className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 cursor-pointer"
+                  className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <div className="space-y-3.5 text-xs text-slate-700 leading-relaxed">
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-amber-950">
-                  <span className="font-bold">⚠️ تنبيه:</span> المتصفح أو نظام الهاتف يتطلب منح إذن الميكروفون مرة واحدة لحماية خصوصيتك.
+              <div className="space-y-3 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-1">
+                  <p className="font-bold text-slate-900 dark:text-slate-100">على هواتف أندرويد والكمبيوتر (Chrome / Edge):</p>
+                  <p className="text-[11px]">
+                    انقر على أيقونة القفل أو إعدادات الموقع بجوار رابط الموقع، ثم حوّل إذن الميكروفون إلى سماح (Allow).
+                  </p>
                 </div>
 
-                <div className="space-y-2.5">
-                  <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-1">
-                    <p className="font-bold text-slate-900 flex items-center gap-1.5">
-                      <span>📱 على هواتف أندرويد (Google Chrome):</span>
-                    </p>
-                    <p className="text-slate-600 text-[11px]">
-                      انقر على أيقونة <strong>القفل 🔒 أو إعدادات الموقع</strong> بجوار رابط الموقع أعلى الشاشة، ثم اضغط على <strong>الأذونات (Permissions)</strong> وحوّل الميكروفون إلى <strong>سماح (Allow)</strong>.
-                    </p>
-                  </div>
-
-                  <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-1">
-                    <p className="font-bold text-slate-900 flex items-center gap-1.5">
-                      <span>🍏 على هواتف آيفون (Safari):</span>
-                    </p>
-                    <p className="text-slate-600 text-[11px]">
-                      اضغط على رمز <strong>aA</strong> في شريط الرابط بالأسفل &gt; <strong>إعدادات موقع الويب (Website Settings)</strong> &gt; <strong>الميكروفون</strong> &gt; اختر <strong>السماح (Allow)</strong>.
-                    </p>
-                  </div>
-
-                  <div className="p-3 bg-emerald-50 rounded-2xl border border-emerald-200 space-y-1">
-                    <p className="font-bold text-emerald-950 flex items-center gap-1.5">
-                      <span>💡 حل فوري وسريع 100% على أي هاتف:</span>
-                    </p>
-                    <p className="text-emerald-900 text-[11px]">
-                      يمكنك الضغط داخل مربع الكتابة واستخدام <strong>علامة المايكروفون 🎙️ المدمجة في لوحة مفاتيح هاتفك (Gboard أو كيبورد الآيفون)</strong> للتحدث بالعامية وسيقوم الهاتف بكتابة كلامك فوراً وإرساله بنقرة واحدة!
-                    </p>
-                  </div>
+                <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-1">
+                  <p className="font-bold text-slate-900 dark:text-slate-100">على هواتف آيفون (Safari):</p>
+                  <p className="text-[11px]">
+                    اضغط على رمز aA في شريط الرابط &gt; إعدادات موقع الويب &gt; الميكروفون &gt; السماح (Allow).
+                  </p>
                 </div>
 
                 {typeof window !== 'undefined' && window.self !== window.top && (
-                  <div className="p-3 bg-blue-50 border border-blue-200 rounded-2xl text-[11px] text-blue-900 flex items-center justify-between gap-2">
-                    <span>إذا كنت تفتح التطبيق داخل نافذة مدمجة، افتحه بمتصفح خارجي:</span>
+                  <div className="p-3 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 rounded-2xl text-[11px] flex items-center justify-between gap-2">
+                    <span>يمكنك أيضاً فتح التطبيق في نافذة متصفح مستقلة:</span>
                     <button
                       type="button"
                       onClick={() => window.open(window.location.href, '_blank')}
-                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center gap-1 flex-shrink-0 cursor-pointer shadow-xs"
+                      className="px-3 py-1.5 bg-sky-700 hover:bg-sky-800 text-white font-bold rounded-xl flex items-center gap-1 flex-shrink-0 cursor-pointer"
                     >
-                      <span>فتح بـ Chrome</span>
+                      <span>فتح بالمتصفح</span>
                       <ExternalLink className="w-3 h-3" />
                     </button>
                   </div>
                 )}
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setShowMicHelpModal(false)}
-                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-semibold text-xs cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs cursor-pointer"
                 >
                   إغلاق
                 </button>
@@ -741,7 +744,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     setShowMicHelpModal(false);
                     startRecording();
                   }}
-                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-md transition-all active:scale-95 cursor-pointer"
+                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-md cursor-pointer"
                 >
                   <Mic className="w-4 h-4" />
                   <span>جرّب المايك الآن</span>
@@ -753,8 +756,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
         {/* Image / Document preview tag if selected */}
         {imagePreview && (
-          <div className="relative inline-flex items-center gap-2 bg-emerald-50 text-emerald-950 border border-emerald-300 rounded-xl p-1.5 pr-2.5 text-xs shadow-xs">
-            <div className="w-9 h-9 rounded-lg overflow-hidden border border-emerald-200 bg-white flex items-center justify-center flex-shrink-0">
+          <div className="relative inline-flex items-center gap-2 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-2xl p-1.5 pr-2.5 text-xs shadow-sm">
+            <div className="w-9 h-9 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 flex items-center justify-center flex-shrink-0">
               <img
                 src={`data:${imagePreview.mimeType};base64,${imagePreview.data}`}
                 alt="معاينة"
@@ -763,12 +766,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             </div>
             <div className="flex flex-col">
               <span className="font-semibold truncate max-w-[180px] sm:max-w-xs">{imagePreview.name}</span>
-              <span className="text-[10px] text-emerald-700">مستند جاهز للفحص والتحليل</span>
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400">مستند جاهز للفحص والتحليل</span>
             </div>
             <button
               type="button"
               onClick={() => setImagePreview(null)}
-              className="p-1 text-slate-400 hover:text-red-500 rounded-lg hover:bg-white transition-colors mr-1 cursor-pointer"
+              className="p-1 text-slate-400 hover:text-rose-500 rounded-lg transition-colors mr-1 cursor-pointer"
               title="إزالة المرفق"
             >
               <X className="w-4 h-4" />
@@ -776,96 +779,164 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           </div>
         )}
 
-        {/* Input box row */}
-        <div className="relative flex items-end gap-1.5 sm:gap-2 bg-slate-50 border border-slate-300 rounded-2xl p-1.5 sm:p-2 focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all shadow-inner">
-          {/* File attachment button */}
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="p-2 sm:p-2.5 rounded-xl text-slate-500 hover:text-emerald-700 hover:bg-slate-200/70 transition-colors flex-shrink-0 cursor-pointer"
-            title="ارفع صورة مستند، بطاقة، برنت تأميني، أو شهادة"
-          >
-            <Paperclip className="w-4 h-4 sm:w-5 sm:h-5" />
-          </button>
-          <input
-            type="file"
-            ref={fileInputRef}
-            onChange={handleFileChange}
-            accept="image/*,application/pdf"
-            className="hidden"
-          />
+        {/* Clean Floating Pill Input Bar matching Reference Design */}
+        <div className="relative" ref={plusMenuRef}>
+          {/* Popover menu triggered by + button */}
+          {showPlusMenu && (
+            <div className="absolute bottom-full right-0 mb-2.5 w-60 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl p-1.5 space-y-1 z-30 animate-fadeIn">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPlusMenu(false);
+                  fileInputRef.current?.click();
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer text-right"
+              >
+                <Paperclip className="w-4 h-4 text-sky-700 dark:text-emerald-400" />
+                <span>إرفاق مستند أو صورة</span>
+              </button>
 
-          {/* Voice Input Mic Button - Prominent & Active */}
-          <button
-            type="button"
-            onClick={handleToggleRecord}
-            className={`p-2 sm:p-2.5 rounded-xl transition-all flex-shrink-0 cursor-pointer ${
-              isRecording
-                ? 'bg-rose-600 text-white animate-pulse shadow-md ring-2 ring-rose-400 scale-105'
-                : 'text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300/80 shadow-xs active:scale-95'
-            }`}
-            title={isRecording ? 'اضغط لإنهاء التسجيل' : 'تحدث بصوتك بالعامية المصرية مباشرة'}
-            aria-label="تسجيل صوتي"
-          >
-            {isRecording ? (
-              <MicOff className="w-4 h-4 sm:w-5 sm:h-5" />
-            ) : (
-              <Mic className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-700" />
-            )}
-          </button>
+              {onOpenCalculator && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPlusMenu(false);
+                    onOpenCalculator();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer text-right"
+                >
+                  <Calculator className="w-4 h-4 text-amber-600" />
+                  <span>حاسبة المعاش التقديري</span>
+                </button>
+              )}
 
-          {/* Text Area */}
-          <textarea
-            ref={textareaRef}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={
-              isRecording
-                ? 'جارٍ الاستماع إليك.. تحدث براحتك'
-                : 'اكتب سؤالك أو اضغط على المايك 🎙️ للتحدث...'
-            }
-            rows={1}
-            className="flex-1 bg-transparent border-0 outline-hidden resize-none py-1.5 sm:py-2 text-sm sm:text-base text-slate-800 placeholder-slate-400 max-h-32 min-h-[38px] leading-relaxed"
-          />
+              {onToggleAutoPlayVoice && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onToggleAutoPlayVoice();
+                    setShowPlusMenu(false);
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer text-right"
+                >
+                  <span className="flex items-center gap-2.5">
+                    {autoPlayVoice ? (
+                      <Volume2 className="w-4 h-4 text-emerald-600" />
+                    ) : (
+                      <VolumeX className="w-4 h-4 text-slate-400" />
+                    )}
+                    <span>النطق الصوتي التلقائي</span>
+                  </span>
+                  <span className={`text-[10px] font-bold ${autoPlayVoice ? 'text-emerald-600' : 'text-slate-400'}`}>
+                    {autoPlayVoice ? 'مفعّل' : 'مكتوم'}
+                  </span>
+                </button>
+              )}
 
-          {/* Send Button */}
-          <button
-            type="button"
-            onClick={handleSend}
-            disabled={(!text.trim() && !imagePreview) || isLoading || isTranscribing}
-            className={`p-2 sm:p-2.5 rounded-xl flex items-center justify-center transition-all flex-shrink-0 cursor-pointer ${
-              (!text.trim() && !imagePreview) || isLoading || isTranscribing
-                ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                : 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-md active:scale-95'
-            }`}
-            title="إرسال الاستفسار"
-          >
-            {isLoading || isTranscribing ? (
-              <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" />
-            ) : (
-              <Send className="w-4 h-4 sm:w-5 sm:h-5 rotate-180" />
-            )}
-          </button>
-        </div>
+              {onToggleAutoSignLanguage && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onToggleAutoSignLanguage();
+                    setShowPlusMenu(false);
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer text-right"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <span className="text-sm leading-none">🤟</span>
+                    <span>فيديو لغة الإشارة التلقائي</span>
+                  </span>
+                  <span className={`text-[10px] font-bold ${autoSignLanguage ? 'text-emerald-600' : 'text-slate-400'}`}>
+                    {autoSignLanguage ? 'مفعّل' : 'معطّل'}
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
 
-        {/* Mobile-friendly voice hints */}
-        <div className="flex flex-wrap items-center justify-between text-[11px] text-slate-500 px-1 pt-0.5 gap-1.5">
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0"></span>
-            <span>تحدث بالعامية المصرية بحرية.. أو استخدم مايك كيبورد هاتفك (Gboard / آيفون)</span>
-          </span>
-          {typeof window !== 'undefined' && window.self !== window.top && (
+          <div className="flex items-center gap-1.5 sm:gap-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/90 rounded-full px-2.5 sm:px-3.5 py-1.5 shadow-[0_8px_30px_-6px_rgba(15,23,42,0.12)] dark:shadow-[0_8px_30px_-6px_rgba(0,0,0,0.5)] focus-within:border-sky-600 dark:focus-within:border-emerald-500 transition-all">
+            {/* + Button (Right side in RTL) */}
             <button
               type="button"
-              onClick={() => window.open(window.location.href, '_blank')}
-              className="text-emerald-700 hover:text-emerald-800 font-semibold inline-flex items-center gap-1 underline underline-offset-2 cursor-pointer flex-shrink-0"
-              title="فتح التطبيق في متصفح خارجي لتجاوز قيود الإطارات المدمجة"
+              onClick={() => setShowPlusMenu((prev) => !prev)}
+              className="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex-shrink-0 cursor-pointer"
+              title="إرفاق ملف أو خيارات سريعة"
+              aria-label="إرفاق ملف أو خيارات سريعة"
             >
-              <span>فتح كنافذة كاملة</span>
-              <ExternalLink className="w-3 h-3" />
+              <Plus className={`w-5 h-5 transition-transform duration-200 ${showPlusMenu ? 'rotate-45' : ''}`} />
             </button>
-          )}
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              accept="image/*,application/pdf"
+              className="hidden"
+            />
+
+            {/* Clean Expanding Input */}
+            <textarea
+              ref={textareaRef}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder={
+                isRecording
+                  ? 'جارٍ الاستماع إليك..'
+                  : 'اكتب رسالتك...'
+              }
+              rows={1}
+              className="flex-1 bg-transparent border-0 outline-hidden resize-none py-1.5 text-sm sm:text-base text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 max-h-32 min-h-[36px] leading-relaxed"
+            />
+
+            {/* Left side controls: Send (when text/image ready) + Mic + Live Conversation */}
+            <div className="flex items-center gap-1 flex-shrink-0">
+              {(text.trim() || imagePreview || isLoading || isTranscribing) && (
+                <button
+                  type="button"
+                  onClick={handleSend}
+                  disabled={(!text.trim() && !imagePreview) || isLoading || isTranscribing}
+                  className="w-9 h-9 rounded-full flex items-center justify-center bg-sky-800 hover:bg-sky-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                  title="إرسال"
+                  aria-label="إرسال الرسالة"
+                >
+                  {isLoading || isTranscribing ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Send className="w-4 h-4 rotate-180" />
+                  )}
+                </button>
+              )}
+
+              {/* Voice dictation mic */}
+              <button
+                type="button"
+                onClick={handleToggleRecord}
+                className={`w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                  isRecording
+                    ? 'bg-rose-600 text-white animate-pulse shadow-sm'
+                    : 'text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+                title={isRecording ? 'إنهاء التسجيل وإرسال' : 'إدخال صوتي بالمايك'}
+                aria-label="تسجيل صوتي"
+              >
+                {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              </button>
+
+              {/* Live Real-Time Voice Conversation Button */}
+              {onStartLiveVoice && (
+                <button
+                  type="button"
+                  onClick={onStartLiveVoice}
+                  className="flex items-center gap-1 px-2.5 h-9 rounded-full text-slate-700 dark:text-slate-200 hover:text-sky-900 dark:hover:text-emerald-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  title="بدء محادثة صوتية مباشرة"
+                  aria-label="بدء محادثة صوتية مباشرة"
+                >
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                  <AudioLines className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </div>

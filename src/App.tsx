@@ -10,14 +10,34 @@ import { ShareAppModal } from './components/ShareAppModal';
 import { SidebarDrawer } from './components/SidebarDrawer';
 import { SignLanguageVideoPlayer } from './components/SignLanguageVideoPlayer';
 import { SignLanguageDictionaryModal } from './components/SignLanguageDictionaryModal';
+import { LiveVoiceModal } from './components/LiveVoiceModal';
+import { AdvisorLogo } from './components/AdvisorLogo';
 import { Watermark } from './components/Watermark';
 import { SignTerm } from './data/signLanguageData';
 import { ChatMessageItem, LegalDocument, ResponseMode } from './types';
-import { ShieldCheck, HelpCircle, RotateCcw, AlertCircle, Share2, Menu, Volume2, VolumeX } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 
 const STORAGE_KEY = 'egyptian_pension_assistant_v3';
+const THEME_KEY = 'nosi_advisor_theme';
 
 export default function App() {
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(THEME_KEY) === 'dark';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+    } catch {
+      // ignore
+    }
+    document.documentElement.classList.toggle('dark', isDark);
+  }, [isDark]);
+
   // Initialize state from localStorage so conversations survive locking/closing the device
   const [messages, setMessages] = useState<ChatMessageItem[]>(() => {
     try {
@@ -31,15 +51,7 @@ export default function App() {
     } catch (err) {
       console.warn('Failed to load persisted messages from localStorage:', err);
     }
-    return [
-      {
-        id: 'welcome-msg',
-        role: 'assistant',
-        content: 'أهلاً بحضرتك يا فندم في **المستشار التأميني الذكي** التابع للهيئة القومية للتأمين الاجتماعي. 🏛️\n\nأنا جاهز للإجابة على استفساراتك التأمينية وفقاً للقانون 148 لسنة 2019 ولائحته 2437، أو فحص مستنداتك وحساب معاشك.',
-        mode: 'brief',
-        timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
-      },
-    ];
+    return [];
   });
 
   const [mode, setMode] = useState<ResponseMode>(() => {
@@ -90,7 +102,7 @@ export default function App() {
   const [isSignPlayerOpen, setIsSignPlayerOpen] = useState(false);
   const [isSignDictOpen, setIsSignDictOpen] = useState(false);
   const [isMicHelpOpen, setIsMicHelpOpen] = useState(false);
-  const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
+  const [isLiveVoiceOpen, setIsLiveVoiceOpen] = useState(false);
   const [signLanguageContent, setSignLanguageContent] = useState('');
   const [signPlayerMode, setSignPlayerMode] = useState<'modal' | 'pip'>('modal');
 
@@ -103,7 +115,7 @@ export default function App() {
     isHowToUseOpen ||
     isShareOpen ||
     isMicHelpOpen ||
-    isInstallModalOpen;
+    isLiveVoiceOpen;
 
   const [standardDocs, setStandardDocs] = useState<LegalDocument[]>([]);
   const [customDocs, setCustomDocs] = useState<LegalDocument[]>([]);
@@ -632,119 +644,61 @@ export default function App() {
     setIsSignPlayerOpen(true);
   };
 
+  const hasActiveConversation = messages.some(
+    (m) => m.role === 'user' || (!m.id.startsWith('welcome-') && m.content.trim().length > 0)
+  );
+
   const handleClearChat = () => {
-    if (window.confirm('هل تريد مسح سجل المحادثة والبدء من جديد؟')) {
-      handleStopSpeaking();
-      try {
-        localStorage.removeItem(STORAGE_KEY);
-      } catch {
-        // ignore
-      }
-      setMessages([
-        {
-          id: 'welcome-reset',
-          role: 'assistant',
-          content: 'أهلاً بك من جديد يا فندم. تفضل بطرح استفسارك التأميني وسأكون سعيداً بمساعدتك.',
-          mode,
-          timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
-        },
-      ]);
+    if (!hasActiveConversation) return;
+    handleStopSpeaking();
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    setMessages([]);
+  };
+
+  const handleCloseLiveVoice = (capturedTurns?: Array<{ role: 'user' | 'assistant'; text: string }>) => {
+    setIsLiveVoiceOpen(false);
+    if (capturedTurns && capturedTurns.length > 0) {
+      const nowTime = new Date().toLocaleTimeString('ar-EG', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      const baseTs = Date.now();
+      const newItems: ChatMessageItem[] = capturedTurns.map((t, idx) => ({
+        id: `live-${t.role}-${baseTs}-${idx}`,
+        role: t.role,
+        content: t.text,
+        mode: t.role === 'assistant' ? 'brief' : undefined,
+        timestamp: nowTime,
+      }));
+      setMessages((prev) => [...prev, ...newItems]);
     }
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col text-slate-800">
-      {/* Official Government Portal Header with Official Logo & Menu Button */}
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col text-slate-800 dark:text-slate-100 transition-colors">
+      {/* Clean Top Portal Header */}
       <Header
         onOpenMenu={() => setIsSidebarOpen(true)}
-        onInstallModalOpenChange={setIsInstallModalOpen}
+        onNewChat={handleClearChat}
+        isDark={isDark}
+        onToggleTheme={() => setIsDark((prev) => !prev)}
       />
 
-      {/* Main Container */}
-      <main className="flex-1 max-w-5xl w-full mx-auto p-2.5 sm:p-5 flex flex-col">
-        {/* Streamlined Sub-header (very clean on mobile) */}
-        <div className="mb-2 flex items-center justify-between text-xs text-slate-500 px-1 gap-2 flex-wrap sm:flex-nowrap">
-          <div className="flex items-center gap-1.5 truncate">
-            <ShieldCheck className="w-4 h-4 text-emerald-700 flex-shrink-0" />
-            <span className="font-semibold text-slate-700 truncate">قانون 148 لسنة 2019</span>
-            <span className="text-slate-400 hidden sm:inline">|</span>
-            <span className="hidden sm:inline text-slate-500">نصوص تشريعية معتمدة</span>
-          </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            {/* Quick Voice Autoplay Toggle Pill */}
-            <button
-              type="button"
-              onClick={() => setAutoPlayVoice(!autoPlayVoice)}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-all cursor-pointer ${
-                autoPlayVoice
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
-                  : 'bg-slate-100 text-slate-500 border-slate-300 hover:bg-slate-200'
-              }`}
-              title="تفعيل أو كتم النطق الصوتي التلقائي للإجابة"
-            >
-              {autoPlayVoice ? <Volume2 className="w-3.5 h-3.5 text-emerald-600" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
-              <span>{autoPlayVoice ? 'الصوت: تلقائي 🔊' : 'الصوت: مكتوم 🔇'}</span>
-            </button>
-
-            <span className="text-slate-300">|</span>
-
-            {/* Quick Sign Language Video Toggle Pill */}
-            <button
-              type="button"
-              onClick={() => {
-                const nextVal = !autoSignLanguage;
-                setAutoSignLanguage(nextVal);
-                if (nextVal) {
-                  const lastBot = [...messages].reverse().find((m) => m.role === 'assistant' && m.content);
-                  if (lastBot) {
-                    handleOpenSignLanguage(lastBot.content, 'modal');
-                  }
-                }
-              }}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-all cursor-pointer ${
-                autoSignLanguage
-                  ? 'bg-emerald-100 text-emerald-950 border-emerald-400 hover:bg-emerald-200 shadow-2xs font-bold'
-                  : 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200'
-              }`}
-              title="تفعيل مترجم لغة الإشارة المرئي تلقائياً للصم وضعاف السمع"
-            >
-              <span className="text-xs">🤟</span>
-              <span>{autoSignLanguage ? 'الإشارة: تلقائي' : 'لغة الإشارة'}</span>
-            </button>
-
-            <span className="text-slate-300">|</span>
-
-            <button
-              onClick={() => setIsSidebarOpen(true)}
-              className="text-emerald-700 hover:text-emerald-800 font-bold flex items-center gap-1 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200 transition-colors cursor-pointer"
-              title="فتح كافة الخيارات والأدوات"
-            >
-              <Menu className="w-3.5 h-3.5" />
-              <span>الخيارات</span>
-            </button>
-
-            <span className="text-slate-300">|</span>
-
-            <button
-              onClick={handleClearChat}
-              className="text-slate-500 hover:text-rose-600 flex items-center gap-1 transition-colors cursor-pointer"
-              title="بدء محادثة جديدة"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">محادثة جديدة</span>
-            </button>
-          </div>
-        </div>
-
+      {/* Main Content Area */}
+      <main className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 flex flex-col">
         {/* Live Audio Speaking Playing Banner */}
         {isSpeaking && (
-          <div className="mb-2 bg-gradient-to-r from-emerald-900 to-teal-900 text-emerald-100 text-xs px-3.5 py-2 rounded-xl flex items-center justify-between shadow-md animate-fadeIn">
+          <div className="mt-3 bg-emerald-900 dark:bg-emerald-950 text-emerald-50 text-xs px-4 py-2 rounded-xl flex items-center justify-between shadow-sm animate-fadeIn">
             <div className="flex items-center gap-2.5 truncate">
               <span className="relative flex h-2.5 w-2.5 flex-shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400"></span>
               </span>
-              <span className="font-bold flex-shrink-0">🔊 المستشار يتحدث الآن بالعامية المصرية...</span>
+              <span className="font-bold flex-shrink-0">المستشار يتحدث الآن...</span>
             </div>
             <button
               type="button"
@@ -758,43 +712,59 @@ export default function App() {
 
         {/* Offline Connectivity Warning Banner */}
         {!isOnline && (
-          <div className="mb-2 bg-amber-600 text-white text-xs px-3.5 py-2 rounded-xl flex items-center justify-between shadow-sm animate-pulse">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 flex-shrink-0" />
-              <span className="font-medium">
-                أنت الآن غير متصل بالإنترنت. محادثاتك ومستنداتك محفوظة بأمان على جهازك وسيستأنف المستشار الرد فور عودة الشبكة.
-              </span>
-            </div>
+          <div className="mt-3 bg-amber-600 text-white text-xs px-4 py-2 rounded-xl flex items-center gap-2 shadow-sm">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span className="font-medium">
+              أنت الآن غير متصل بالإنترنت. محادثاتك محفوظة بأمان وسيستأنف المستشار الرد فور عودة الشبكة.
+            </span>
           </div>
         )}
 
-        {/* Chat Thread Messages */}
-        <div className="flex-1 overflow-y-auto space-y-2 py-2">
-          {messages.map((msg) => (
-            <ChatMessage
-              key={msg.id}
-              message={msg}
-              onSpeak={handleSpeak}
-              isSpeaking={isSpeaking}
-              onStopSpeaking={handleStopSpeaking}
-              onRetry={handleRetry}
-              onOpenSignLanguage={(text) => handleOpenSignLanguage(text, 'modal')}
-            />
-          ))}
+        {/* Centered Clean Welcome Hero OR Active Chat Thread */}
+        {!hasActiveConversation ? (
+          <div className="flex-1 flex flex-col items-center justify-center text-center py-10 sm:py-14 space-y-5 animate-fadeIn">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_6px_24px_-4px_rgba(15,23,42,0.1)] flex items-center justify-center p-2.5">
+              <AdvisorLogo className="w-full h-full" />
+            </div>
 
-          {/* Quick Prompts collapsible dropdown */}
-          {messages.length <= 2 && (
-            <QuickPrompts
-              onSelectPrompt={(prompt) => handleSendMessage(prompt)}
-              onOpenHowToUse={() => setIsHowToUseOpen(true)}
-            />
-          )}
+            <div className="space-y-2 max-w-xl">
+              <p className="text-xs sm:text-sm font-medium text-sky-900/80 dark:text-sky-300/80">
+                الهيئة القومية للتأمين الاجتماعي · قانون 148 لسنة 2019 ولائحته التنفيذية
+              </p>
+              <h2 className="text-2xl sm:text-4xl font-extrabold text-sky-950 dark:text-white tracking-tight">
+                مستشارك التأميني الذكي
+              </h2>
+              <p className="text-sm sm:text-base font-semibold text-emerald-600 dark:text-emerald-400">
+                دقة قانونية – أمان – خدمة متطورة
+              </p>
+            </div>
 
-          <div ref={messagesEndRef} />
-        </div>
+            <div className="pt-2 w-full flex justify-center">
+              <QuickPrompts
+                onSelectPrompt={(prompt) => handleSendMessage(prompt)}
+                onOpenHowToUse={() => setIsHowToUseOpen(true)}
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="flex-1 overflow-y-auto space-y-2 py-4 max-w-3xl w-full mx-auto">
+            {messages.map((msg) => (
+              <ChatMessage
+                key={msg.id}
+                message={msg}
+                onSpeak={handleSpeak}
+                isSpeaking={isSpeaking}
+                onStopSpeaking={handleStopSpeaking}
+                onRetry={handleRetry}
+                onOpenSignLanguage={(text) => handleOpenSignLanguage(text, 'modal')}
+              />
+            ))}
+            <div ref={messagesEndRef} />
+          </div>
+        )}
       </main>
 
-      {/* Fixed Sticky Chat Input with Attachments, Speech Recognition & Menu Trigger */}
+      {/* Sleek Floating Pill Chat Input with Live Voice Trigger */}
       <ChatInput
         onSendMessage={handleSendMessage}
         isLoading={isLoading}
@@ -802,10 +772,22 @@ export default function App() {
         onModeChange={setMode}
         onOpenMenu={() => setIsSidebarOpen(true)}
         onMicHelpOpenChange={setIsMicHelpOpen}
+        onStartLiveVoice={() => {
+          handleStopSpeaking();
+          setIsLiveVoiceOpen(true);
+        }}
+        onOpenCalculator={() => setIsCalcOpen(true)}
+        autoPlayVoice={autoPlayVoice}
+        onToggleAutoPlayVoice={() => setAutoPlayVoice(!autoPlayVoice)}
+        autoSignLanguage={autoSignLanguage}
+        onToggleAutoSignLanguage={() => setAutoSignLanguage(!autoSignLanguage)}
       />
 
       {/* Subtle Modern Animated Watermark (Hidden whenever any modal, drawer, or tool is open) */}
       <Watermark visible={!isAnyOverlayOpen} />
+
+      {/* Real-Time Gemini Live Voice Conversation Modal */}
+      <LiveVoiceModal isOpen={isLiveVoiceOpen} onClose={handleCloseLiveVoice} />
 
       {/* Slide-out Sidebar Drawer for Mobile & Desktop */}
       <SidebarDrawer

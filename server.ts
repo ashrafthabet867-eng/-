@@ -1,7 +1,9 @@
 import express from 'express';
+import http from 'http';
 import dotenv from 'dotenv';
 import path from 'path';
-import { GoogleGenAI } from '@google/genai';
+import { WebSocketServer, WebSocket } from 'ws';
+import { GoogleGenAI, LiveServerMessage, Modality } from '@google/genai';
 import { OFFICIAL_LAW_DOCUMENTS, LegalArticle } from './src/data/law148Knowledge.js';
 
 dotenv.config();
@@ -727,18 +729,165 @@ app.post('/api/calculate-pension', (req, res) => {
   }
 });
 
+// Attach Gemini Live API WebSocket bridge on /live
+function attachLiveWebSocketServer(server: http.Server) {
+  const wss = new WebSocketServer({ server, path: '/live' });
+
+  wss.on('connection', async (clientWs: WebSocket) => {
+    if (!apiKey) {
+      clientWs.send(JSON.stringify({ error: 'مفتاح Gemini API غير مهيأ بالخادم.' }));
+      clientWs.close();
+      return;
+    }
+
+    const liveDocsSummary = OFFICIAL_LAW_DOCUMENTS.map(
+      (doc) => `- ${doc.number} (${doc.title}): ${doc.summary}`
+    ).join('\n');
+
+    const liveSystemInstruction = `
+أنت "مستشار التأمينات والمعاشات المصري" في محادثة صوتية مباشرة وفورية مع المواطن باللهجة المصرية الودودة والمهذبة ("يا فندم"، "تحت أمرك").
+القواعد الإلزامية:
+1. كافة إجاباتك مستندة حصرياً إلى قانون التأمينات رقم 148 لسنة 2019 ولائحته التنفيذية رقم 2437 لسنة 2021 وجداول الهيئة القومية للتأمين الاجتماعي.
+2. شرط المعاش المبكر لعام 2025/2026 فصاعداً: 25 سنة اشتراك فعلي (300 شهر) + معاش يبلغ 50% من أجر التسوية ولا يقل عن 65% من الحد الأدنى لأجر الاشتراك.
+3. خاطب المواطن بصوت واضح ومباشر ومختصر ومناسب للمحادثة الصوتية السريعة، واذكر رقم المادة عند الحاجة، ولا تخمّن أو تستند لقوانين ملغاة مثل قانون 79.
+4. ملخص الوثائق الرسمية:
+${liveDocsSummary}
+`;
+
+    let liveSession: any = null;
+    let isClosed = false;
+
+    const sessionPromise = ai.live
+      .connect({
+        model: 'gemini-3.8-live',
+        config: {
+          responseModalities: [Modality.AUDIO],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName: 'Kore' },
+            },
+          },
+          inputAudioTranscription: {},
+          outputAudioTranscription: {},
+          systemInstruction: liveSystemInstruction,
+        },
+        callbacks: {
+          onopen: () => {
+            if (!isClosed && clientWs.readyState === WebSocket.OPEN) {
+              clientWs.send(JSON.stringify({ ready: true }));
+            }
+          },
+          onmessage: (message: LiveServerMessage) => {
+            if (isClosed || clientWs.readyState !== WebSocket.OPEN) return;
+
+            const content = message.serverContent;
+            if (content?.inputTranscription?.text) {
+              clientWs.send(
+                JSON.stringify({ inputTranscript: content.inputTranscription.text })
+              );
+            }
+            if (content?.outputTranscription?.text) {
+              clientWs.send(
+                JSON.stringify({ outputTranscript: content.outputTranscription.text })
+              );
+            }
+            for (const part of content?.modelTurn?.parts ?? []) {
+              if (part.inlineData?.data) {
+                clientWs.send(JSON.stringify({ audio: part.inlineData.data }));
+              }
+            }
+            if (content?.interrupted) {
+              clientWs.send(JSON.stringify({ interrupted: true }));
+            }
+            if (content?.turnComplete) {
+              clientWs.send(JSON.stringify({ turnComplete: true }));
+            }
+          },
+          onerror: (err: any) => {
+            console.error('Gemini Live session error:', err);
+            if (!isClosed && clientWs.readyState === WebSocket.OPEN) {
+              clientWs.send(
+                JSON.stringify({
+                  error: 'حدث انقطاع مؤقت في جلسة المحادثة الصوتية المباشرة.',
+                })
+              );
+            }
+          },
+          onclose: () => {
+            if (!isClosed && clientWs.readyState === WebSocket.OPEN) {
+              clientWs.send(JSON.stringify({ sessionClosed: true }));
+            }
+          },
+        },
+      })
+      .then((session) => {
+        liveSession = session;
+        return session;
+      })
+      .catch((err: any) => {
+        console.error('Failed to connect Gemini Live:', err);
+        if (!isClosed && clientWs.readyState === WebSocket.OPEN) {
+          clientWs.send(
+            JSON.stringify({
+              error: 'تعذر بدء جلسة المحادثة المباشرة حالياً. يرجى المحاولة مرة أخرى.',
+            })
+          );
+          clientWs.close();
+        }
+        return null;
+      });
+
+    clientWs.on('message', async (rawData) => {
+      if (isClosed) return;
+      try {
+        const payload = JSON.parse(rawData.toString());
+        const session = liveSession || (await sessionPromise);
+        if (!session || isClosed) return;
+
+        if (payload.audio) {
+          session.sendRealtimeInput({
+            audio: {
+              data: payload.audio,
+              mimeType: 'audio/pcm;rate=16000',
+            },
+          });
+        } else if (payload.text) {
+          session.sendRealtimeInput({
+            text: payload.text,
+          });
+        }
+      } catch (err) {
+        console.warn('Live client message error:', err);
+      }
+    });
+
+    clientWs.on('close', async () => {
+      isClosed = true;
+      try {
+        const session = liveSession || (await sessionPromise);
+        session?.close?.();
+      } catch {
+        // ignore close errors
+      }
+    });
+  });
+}
+
 // Setup Vite in Dev or Static files in Production
 const isVercel = Boolean(process.env.VERCEL);
 const isProd = process.env.NODE_ENV === 'production' || isVercel;
 
 if (!isVercel) {
   const PORT = Number(process.env.PORT) || 3000;
+  const server = http.createServer(app);
+  attachLiveWebSocketServer(server);
+
   if (isProd) {
     app.use(express.static('dist'));
     app.get('*', (req, res) => {
       res.sendFile(path.resolve('dist', 'index.html'));
     });
-    app.listen(PORT, '0.0.0.0', () => {
+    server.listen(PORT, '0.0.0.0', () => {
       console.log(`Server listening on http://0.0.0.0:${PORT}`);
     });
   } else {
@@ -750,7 +899,7 @@ if (!isVercel) {
         appType: 'spa',
       });
       app.use(vite.middlewares);
-      app.listen(PORT, '0.0.0.0', () => {
+      server.listen(PORT, '0.0.0.0', () => {
         console.log(`Server listening on http://0.0.0.0:${PORT}`);
       });
     }).catch((err) => {

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Volume2, VolumeX, Copy, Check, ShieldCheck, User, Sparkles, Sliders, FileText, AlertTriangle, RefreshCw } from 'lucide-react';
+import { Volume2, VolumeX, Copy, Check, ShieldCheck, User, FileText, AlertTriangle, RefreshCw } from 'lucide-react';
 import { ChatMessageItem } from '../types';
 import { AdvisorLogo } from './AdvisorLogo';
 
@@ -42,8 +42,8 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
       if (line.startsWith('###') || line.startsWith('##') || /^(\d+[\.\)]|\*)\s*\*\*/.test(line)) {
         const cleanHeader = line.replace(/^[#*0-9\.\)\s]+/, '').replace(/\*\*/g, '');
         return (
-          <div key={idx} className="font-bold text-slate-900 mt-3 mb-1.5 flex items-center gap-2 border-r-2 border-emerald-600 pr-2 bg-emerald-50/50 py-1 rounded">
-            <span className="text-sm sm:text-base text-emerald-950">{cleanHeader}</span>
+          <div key={idx} className="font-bold text-slate-900 dark:text-emerald-200 mt-3 mb-1.5 flex items-center gap-2 bg-emerald-50/60 dark:bg-emerald-950/50 px-2.5 py-1 rounded-lg">
+            <span className="text-sm sm:text-base">{cleanHeader}</span>
           </div>
         );
       }
@@ -51,16 +51,15 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
       // Bullet points
       if (line.trim().startsWith('- ') || line.trim().startsWith('• ') || line.trim().startsWith('* ')) {
         const bulletText = line.trim().replace(/^[-•*]\s*/, '');
-        // Highlight bold text inside bullet
         const parts = bulletText.split(/(\*\*.*?\*\*)/g);
         return (
-          <div key={idx} className="flex items-start gap-2 my-1 pr-1 text-slate-800 leading-relaxed text-sm sm:text-base">
-            <span className="text-emerald-600 font-bold mt-1 text-sm">•</span>
+          <div key={idx} className="flex items-start gap-2 my-1 pr-1 text-slate-800 dark:text-slate-200 leading-relaxed text-sm sm:text-base">
+            <span className="text-emerald-600 dark:text-emerald-400 font-bold mt-0.5 text-sm">•</span>
             <div className="flex-1">
               {parts.map((p, pIdx) => {
                 if (p.startsWith('**') && p.endsWith('**')) {
                   return (
-                    <strong key={pIdx} className="font-semibold text-slate-950 bg-amber-50/80 px-1 rounded">
+                    <strong key={pIdx} className="font-semibold text-slate-950 dark:text-white bg-amber-50/80 dark:bg-slate-800 px-1 rounded">
                       {p.slice(2, -2)}
                     </strong>
                   );
@@ -75,11 +74,11 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
       // General paragraph with bold support and legal article badges
       const parts = line.split(/(\*\*.*?\*\*|المادة\s*\(\d+\)|القانون\s*148\s*لسنة\s*2019)/g);
       return (
-        <p key={idx} className="my-1.5 leading-relaxed text-slate-800 text-sm sm:text-base">
+        <p key={idx} className="my-1.5 leading-relaxed text-slate-800 dark:text-slate-200 text-sm sm:text-base">
           {parts.map((part, pIdx) => {
             if (part.startsWith('**') && part.endsWith('**')) {
               return (
-                <strong key={pIdx} className="font-semibold text-slate-950">
+                <strong key={pIdx} className="font-semibold text-slate-950 dark:text-white">
                   {part.slice(2, -2)}
                 </strong>
               );
@@ -88,7 +87,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
               return (
                 <span
                   key={pIdx}
-                  className="inline-flex items-center gap-1 font-semibold text-emerald-800 bg-emerald-100/90 px-1.5 py-0.5 rounded text-xs mx-0.5 border border-emerald-300"
+                  className="inline-flex items-center gap-1 font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-100/90 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded text-xs mx-0.5 border border-emerald-300 dark:border-emerald-800"
                 >
                   <ShieldCheck className="w-3 h-3 inline" />
                   {part}
@@ -123,55 +122,41 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
       {/* Bubble Container */}
       <div className={`flex flex-col max-w-[88%] sm:max-w-[80%] ${isBot ? 'items-start' : 'items-end'}`}>
         {/* Sender meta */}
-        <div className="flex items-center gap-2 mb-1 px-1 text-xs text-slate-500">
-          <span className="font-medium text-slate-700">
+        <div className="flex items-center gap-2 mb-1 px-1 text-xs text-slate-500 dark:text-slate-400">
+          <span className="font-medium text-slate-700 dark:text-slate-300">
             {isBot ? 'المستشار التأميني' : 'أنت'}
           </span>
           <span>•</span>
           <span>{message.timestamp}</span>
           {isBot && message.mode && (
-            <span
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border ${
-                message.mode === 'brief'
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-teal-50 text-teal-700 border-teal-200'
-              }`}
-            >
-              {message.mode === 'brief' ? (
-                <>
-                  <Sparkles className="w-3 h-3" /> رد مختصر
-                </>
-              ) : (
-                <>
-                  <Sliders className="w-3 h-3" /> رد مفصل
-                </>
-              )}
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              · {message.mode === 'brief' ? 'رد مختصر' : 'رد مفصل'}
             </span>
           )}
         </div>
 
         {/* Bubble */}
         <div
-          className={`rounded-2xl p-4 sm:p-5 shadow-sm border transition-all ${
+          className={`rounded-2xl p-4 sm:p-5 shadow-xs border transition-all ${
             isBot
-              ? 'bg-white border-slate-200 text-slate-800 rounded-tr-sm'
-              : 'bg-emerald-700 text-white border-emerald-800 rounded-tl-sm'
+              ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 rounded-tr-sm'
+              : 'bg-sky-800 dark:bg-emerald-700 text-white border-sky-900 dark:border-emerald-800 rounded-tl-sm'
           }`}
         >
           {/* Uploaded image if attached */}
           {message.image && (
-            <div className="mb-3.5 rounded-xl overflow-hidden border border-slate-300/60 bg-slate-100 max-w-sm">
+            <div className="mb-3.5 rounded-xl overflow-hidden border border-slate-300/60 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 max-w-sm">
               <img
                 src={`data:${message.image.mimeType};base64,${message.image.data}`}
                 alt={message.image.name || 'مستند مرفق'}
                 className="w-full max-h-60 object-contain bg-slate-900/5 p-1"
               />
-              <div className="p-2 bg-slate-50 border-t border-slate-200 text-xs flex items-center justify-between text-slate-700">
+              <div className="p-2 bg-slate-50 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 text-xs flex items-center justify-between text-slate-700 dark:text-slate-200">
                 <span className="flex items-center gap-1.5 truncate">
                   <FileText className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
                   <span className="truncate">{message.image.name || 'مستند تأميني مرفق'}</span>
                 </span>
-                <span className="text-[10px] text-slate-500 bg-slate-200 px-1.5 py-0.5 rounded">مرفق</span>
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 rounded">مرفق</span>
               </div>
             </div>
           )}
@@ -179,8 +164,8 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
           {/* Content */}
           <div className="space-y-1">
             {message.hasError ? (
-              <div className="bg-amber-50/90 border border-amber-300 rounded-xl p-3.5 text-amber-950 text-xs sm:text-sm space-y-2">
-                <div className="flex items-center gap-2 font-bold text-amber-900">
+              <div className="bg-amber-50/90 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 rounded-xl p-3.5 text-amber-950 dark:text-amber-100 text-xs sm:text-sm space-y-2">
+                <div className="flex items-center gap-2 font-bold text-amber-900 dark:text-amber-200">
                   <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0" />
                   <span>
                     {message.content && message.content.includes('404')
@@ -190,7 +175,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                       : 'ضغط مؤقت على خوادم الذكاء الاصطناعي (503 Service Unavailable)'}
                   </span>
                 </div>
-                <p className="text-amber-800 leading-relaxed text-xs">
+                <p className="text-amber-800 dark:text-amber-200/90 leading-relaxed text-xs">
                   {message.content ||
                     'هذا أمر تقني طبيعي ومؤقت يحدث أثناء فترات الذروة اللحظية في حركة المرور. يمكنك الضغط على زر إعادة المحاولة أدناه وسيقوم النظام بتوجيه استفسارك مباشرة للنموذج البديل السريع للإجابة فوراً.'}
                 </p>
@@ -215,8 +200,8 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
 
             {/* Live streaming indicator */}
             {message.isStreaming && (
-              <div className="flex items-center gap-2 text-emerald-600 font-medium text-xs mt-3 bg-emerald-50 p-2 rounded-lg border border-emerald-200/60 animate-pulse">
-                <span className="w-2 h-2 rounded-full bg-emerald-600 animate-ping"></span>
+              <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-medium text-xs mt-3 bg-emerald-50 dark:bg-emerald-950/50 p-2 rounded-lg border border-emerald-200/60 dark:border-emerald-800/50 animate-pulse">
+                <span className="w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-ping"></span>
                 <span>جاري صياغة الفتوى التأمينية وتحديث الرد لحظياً...</span>
               </div>
             )}
@@ -225,14 +210,14 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
 
         {/* Action bar for Bot messages */}
         {isBot && !message.isStreaming && message.content && (
-          <div className="flex items-center gap-1.5 mt-2 px-1 text-xs text-slate-500">
+          <div className="flex flex-wrap items-center gap-1.5 mt-2 px-1 text-xs text-slate-500 dark:text-slate-400">
             <button
               onClick={() => (isSpeaking ? onStopSpeaking() : onSpeak(message.content))}
               type="button"
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border transition-colors ${
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
                 isSpeaking
-                  ? 'bg-amber-100 text-amber-800 border-amber-300'
-                  : 'bg-white hover:bg-slate-100 text-slate-600 border-slate-200'
+                  ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700'
+                  : 'bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
               }`}
               title={isSpeaking ? 'إيقاف القراءة الصوتية' : 'استمع للرد صوتياً'}
             >
@@ -253,7 +238,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
               <button
                 onClick={() => onOpenSignLanguage(message.content)}
                 type="button"
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold transition-all shadow-2xs hover:scale-102 cursor-pointer"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 font-bold transition-all shadow-2xs cursor-pointer"
                 title="عرض فيديو الشرح بلغة الإشارة المصرية للصم وضعاف السمع"
               >
                 <span className="text-sm">🤟</span>
@@ -264,13 +249,13 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
             <button
               onClick={handleCopy}
               type="button"
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition-colors"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
               title="نسخ نص الإجابة"
             >
               {copied ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  <span className="text-emerald-700">تم النسخ</span>
+                  <span className="text-emerald-700 dark:text-emerald-400">تم النسخ</span>
                 </>
               ) : (
                 <>
@@ -280,8 +265,8 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
               )}
             </button>
 
-            <span className="text-[11px] text-slate-400 mr-2 flex items-center gap-1">
-              <ShieldCheck className="w-3 h-3 text-emerald-600" />
+            <span className="text-[11px] text-slate-400 dark:text-slate-500 mr-2 flex items-center gap-1">
+              <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-500" />
               مستند للقانون 148
             </span>
           </div>
